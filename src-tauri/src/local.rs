@@ -6,8 +6,9 @@
 //! that holds the loaded models in memory. The venv is created and the package
 //! installed on first use; models come from the shared Hugging Face cache.
 //! Downloaded MLX models (`crate::downloads`) run through the same worker with
-//! mlx-whisper, on the Apple Silicon GPU. The CUDA libraries are pip packages
-//! added to the same venv on demand; any GPU failure falls back to the CPU.
+//! mlx-whisper on the Apple Silicon GPU. Cohere Transcribe runs with
+//! Transformers and PyTorch on CPU or NVIDIA CUDA. GPU failures fall back
+//! to the CPU.
 //!
 //! The worker is not kept forever: it is stopped when the active model is not
 //! local, or after `local_unload_minutes` without a transcription, which frees
@@ -25,12 +26,16 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use tauri::{AppHandle, Emitter, Manager};
 
+use crate::downloads::Engine;
 use crate::i18n::{t, tf};
 
 /// Model ids in the settings / dropdown use this prefix (e.g. `local:medium`).
 pub const PREFIX: &str = "local:";
 
 const SERVER_SRC: &str = include_str!("../resources/fw_server.py");
+const COHERE_LANGUAGES: &[&str] = &[
+    "ar", "de", "el", "en", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "vi", "zh",
+];
 
 /// The running worker, shared by every transcription (one request at a time).
 static WORKER: Mutex<Option<Worker>> = Mutex::new(None);
@@ -40,6 +45,9 @@ static INSTALL: Mutex<()> = Mutex::new(());
 
 /// Set when CUDA failed this session: later requests go straight to the CPU.
 static CUDA_FAILED: AtomicBool = AtomicBool::new(false);
+
+/// Unsupported languages already reported in this session.
+static WARNED_LANGUAGE: Mutex<String> = Mutex::new(String::new());
 
 struct Worker {
     child: Child,
@@ -86,9 +94,11 @@ pub fn needs_setup(app: &AppHandle) -> bool {
     venv_dir(app).map(|d| !d.join(".ready").exists()).unwrap_or(true)
 }
 
-/// Whether the CUDA libraries still have to be downloaded for the device the
-/// settings resolve to (the user picked the GPU explicitly).
-pub fn needs_cuda_setup(app: &AppHandle) -> bool {
+/// Whether this model still needs the CTranslate2 CUDA libraries installed.
+pub fn needs_cuda_setup(app: &AppHandle, model: &str) -> bool {
+    if crate::downloads::find(model).is_some_and(|d| matches!(d.engine, Engine::Transformers)) {
+        return false;
+    }
     resolve_device(app) == "cuda" && !cuda_ready(app)
 }
 
@@ -140,6 +150,26 @@ fn resolve_device(app: &AppHandle) -> &'static str {
     }
 }
 
+fn resolve_hf_device(app: &AppHandle) -> &'static str {
+    if cfg!(target_os = "macos") || CUDA_FAILED.load(Ordering::Relaxed) {
+        return "cpu";
+    }
+    let setting = app.state::<crate::state::AppState>().settings.lock().unwrap().local_device.clone();
+    match setting.as_str() {
+        "cuda" => "cuda",
+        "auto"
+            if nvidia_gpu().is_some()
+                && venv_dir(app)
+                    .ok()
+                    .and_then(|dir| std::fs::read_to_string(dir.join(".ready-cohere")).ok())
+                    .is_some_and(|variant| variant == "cuda") =>
+        {
+            "cuda"
+        }
+        _ => "cpu",
+    }
+}
+
 /// Load a model ahead of time so the first dictation doesn't pay for it.
 /// A model still to be downloaded is skipped.
 pub fn warm(app: &AppHandle, model: &str) -> Result<()> {
@@ -151,8 +181,7 @@ pub fn warm(app: &AppHandle, model: &str) -> Result<()> {
     request_with_fallback(app, req).map(|_| ())
 }
 
-/// Point the worker at a downloaded MLX model's folder (`"mlx"`), making sure
-/// it is complete and mlx-whisper is installed.
+/// Point the worker at a complete downloaded model and ensure its engine is installed.
 fn add_engine(app: &AppHandle, model: &str, req: &mut serde_json::Value) -> Result<()> {
     let Some(d) = crate::downloads::find(model) else {
         return Ok(());
@@ -160,8 +189,17 @@ fn add_engine(app: &AppHandle, model: &str, req: &mut serde_json::Value) -> Resu
     if !crate::downloads::is_downloaded(app, d) {
         return Err(anyhow!(t("error.local.notDownloaded")));
     }
-    ensure_mlx(app)?;
-    req["mlx"] = json!(crate::downloads::dir(app, d)?.to_string_lossy());
+    let key = match d.engine {
+        Engine::Mlx => {
+            ensure_mlx(app)?;
+            "mlx"
+        }
+        Engine::Transformers => {
+            ensure_cohere(app)?;
+            "hf"
+        }
+    };
+    req[key] = json!(crate::downloads::dir(app, d)?.to_string_lossy());
     Ok(())
 }
 
@@ -173,7 +211,7 @@ pub fn prewarm(app: &AppHandle, model: &str) {
     let Some(name) = model_name(model) else {
         return;
     };
-    if needs_setup(app) || needs_cuda_setup(app) || WORKER.try_lock().is_err() {
+    if needs_setup(app) || needs_cuda_setup(app, name) || WORKER.try_lock().is_err() {
         return;
     }
     let (app, name) = (app.clone(), name.to_string());
@@ -219,7 +257,11 @@ fn busy(app: &AppHandle) -> bool {
     matches!(status, AppStatus::Recording | AppStatus::Processing) || crate::meeting::is_active(app)
 }
 
-/// Transcribe a WAV buffer with the given faster-whisper model (blocking).
+fn cohere_language(lang: &str) -> Option<&str> {
+    COHERE_LANGUAGES.contains(&lang).then_some(lang)
+}
+
+/// Transcribe a WAV buffer with the given local model (blocking).
 pub fn transcribe(
     app: &AppHandle,
     model: &str,
@@ -238,6 +280,17 @@ pub fn transcribe(
         "language": opts.language,
     });
     add_engine(app, model, &mut req)?;
+    let lang = opts.language.as_str();
+    if req.get("hf").is_some() && !lang.is_empty() && cohere_language(lang).is_none() {
+        req["language"] = json!("");
+        let mut warned = WARNED_LANGUAGE.lock().unwrap();
+        if !warned.split('\0').any(|code| code == lang) {
+            warned.push_str(lang);
+            warned.push('\0');
+            drop(warned);
+            let _ = app.emit("notice", tf("notice.cohereLanguage", &[("language", &lang)]));
+        }
+    }
     std::fs::write(&path, wav).map_err(|e| anyhow!(tf("error.local.writeAudio", &[("error", &e)])))?;
     let result = request_with_fallback(app, req);
     let _ = std::fs::remove_file(&path);
@@ -248,10 +301,17 @@ pub fn transcribe(
 /// usable driver, worker crash...) retry once on the CPU, stay there for the
 /// rest of the session and tell the user.
 fn request_with_fallback(app: &AppHandle, req: serde_json::Value) -> Result<String> {
-    if resolve_device(app) == "cuda" {
+    let hf = req.get("hf").is_some();
+    let device = if hf { resolve_hf_device(app) } else { resolve_device(app) };
+    if device == "cuda" {
         let mut gpu = req.clone();
         gpu["device"] = json!("cuda");
-        match ensure_cuda(app).and_then(|()| request(app, gpu)) {
+        let result = if hf {
+            request(app, gpu)
+        } else {
+            ensure_cuda(app).and_then(|()| request(app, gpu))
+        };
+        match result {
             Ok(text) => return Ok(text),
             Err(e) => {
                 CUDA_FAILED.store(true, Ordering::Relaxed);
@@ -408,6 +468,53 @@ pub fn ensure_mlx(app: &AppHandle) -> Result<()> {
     Ok(())
 }
 
+/// Install the Cohere engine in the shared venv. The cu128 wheels support
+/// Blackwell GPUs such as the RTX 5060 and bundle the CUDA libraries PyTorch needs.
+/// A running worker is dropped afterwards so it doesn't keep packages pip replaced.
+pub fn ensure_cohere(app: &AppHandle) -> Result<()> {
+    if install_cohere(app)? {
+        // Not under INSTALL: `request` takes WORKER first, then INSTALL.
+        *WORKER.lock().unwrap() = None;
+    }
+    Ok(())
+}
+
+/// Returns whether something was installed.
+fn install_cohere(app: &AppHandle) -> Result<bool> {
+    let _install = INSTALL.lock().unwrap();
+    let venv = venv_dir(app)?;
+    let ready = venv.join(".ready-cohere");
+    if ready.exists() {
+        return Ok(false);
+    }
+    let python = venv_with_faster_whisper(app)?;
+    let v = output(
+        command(&python).args(["-c", "import sys; print('%d.%d' % sys.version_info[:2])"]),
+        "python version",
+    )?;
+    let version = v
+        .split_once('.')
+        .and_then(|(major, minor)| Some((major.parse::<u32>().ok()?, minor.parse::<u32>().ok()?)));
+    if !matches!(version, Some(version) if version >= (3, 11)) {
+        return Err(anyhow!(tf("error.local.pythonTooOld", &[("version", &v), ("path", &venv.display())])));
+    }
+    let cuda = !cfg!(target_os = "macos") && nvidia_gpu().is_some();
+    let mut pip = command(&python);
+    pip.args(["-m", "pip", "install", "--disable-pip-version-check", "torch", "torchaudio"]);
+    if cuda {
+        pip.args(["--index-url", "https://download.pytorch.org/whl/cu128"]);
+    } else if !cfg!(target_os = "macos") {
+        pip.args(["--index-url", "https://download.pytorch.org/whl/cpu"]);
+    }
+    run(&mut pip, "pip install torch torchaudio")?;
+    run(
+        command(&python).args(["-m", "pip", "install", "--disable-pip-version-check", "transformers[audio]==5.27.0"]),
+        "pip install transformers[audio]",
+    )?;
+    std::fs::write(&ready, if cuda { "cuda" } else { "cpu" })?;
+    Ok(true)
+}
+
 /// Add the NVIDIA CUDA libraries (cuBLAS and cuDNN 9, which CTranslate2 4.x
 /// expects) to the venv for running models on the GPU. A running worker is
 /// dropped afterwards so the next one starts with the library paths set.
@@ -496,12 +603,16 @@ fn create_venv(venv: &Path) -> Result<()> {
 }
 
 fn run(cmd: &mut Command, what: &str) -> Result<()> {
+    output(cmd, what).map(|_| ())
+}
+
+fn output(cmd: &mut Command, what: &str) -> Result<String> {
     let out = cmd
         .stdin(Stdio::null())
         .output()
         .map_err(|e| anyhow!(tf("error.command.spawn", &[("command", &what), ("error", &e)])))?;
     if out.status.success() {
-        return Ok(());
+        return Ok(String::from_utf8_lossy(&out.stdout).trim().to_string());
     }
     let stderr = String::from_utf8_lossy(&out.stderr);
     let tail: String = stderr.lines().rev().take(3).collect::<Vec<_>>().join(" | ");
@@ -540,6 +651,16 @@ fn macos_path(inherited: Option<std::ffi::OsString>) -> std::ffi::OsString {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cohere_language_accepts_only_supported_codes() {
+        for &lang in COHERE_LANGUAGES {
+            assert_eq!(cohere_language(lang), Some(lang));
+        }
+        assert_eq!(cohere_language(""), None);
+        assert_eq!(cohere_language("ca"), None);
+        assert_eq!(cohere_language("en-US"), None);
+    }
 
     #[test]
     fn only_prefixed_ids_are_local() {

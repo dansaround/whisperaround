@@ -10,6 +10,8 @@ const dict: Dict = {
       "local:small": "このコンピュータ上で動作。インターネットもAPIキーも不要で、軽量かつ高速です。",
       "local:medium": "ローカルでプライベート。メモリ使用量は増えますが、より高精度です。",
       "local:turbo": "Appleシリコンで高速化されたWhisper large-v3 turbo。最高の精度で、完全にオフラインで動作します。",
+      "local:cohere-nano": "Cohere Transcribe 2 Nano は軽量で高精度なオフラインモデルです。英語、スペイン語など14言語を自動検出します。リアルタイム文字起こしには非対応です。",
+      "local:cohere-2b": "Cohere Transcribe 2 は Cohere で最も高精度なモデルで、処理は遅く、容量は大きめです（4.3 GB）。英語、スペイン語など14言語を自動検出します。リアルタイム文字起こしには非対応です。",
     },
   },
   pill: {

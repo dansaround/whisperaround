@@ -54,12 +54,14 @@
 
   "error.local.failed": "Falha na transcrição local: {error}",
   "error.local.notDownloaded": "Este modelo ainda não foi baixado. Baixe-o em Ajustes › Biblioteca de modelos.",
+  "error.local.pythonTooOld": "O Cohere Transcribe precisa do Python 3.11 ou mais recente, mas os modelos locais usam o Python {version}. Instale uma versão mais recente e exclua {path} para que a pasta seja recriada.",
   "error.local.workerExited": "o processo do faster-whisper foi encerrado inesperadamente",
   "error.local.writeAudio": "Não foi possível gravar o arquivo de áudio temporário: {error}",
   "error.local.writeScript": "Não foi possível gravar o script do faster-whisper: {error}",
   "error.local.start": "Não foi possível iniciar o faster-whisper: {error}",
   "error.local.noPipe": "Não foi possível conectar ao processo do faster-whisper",
   "notice.cudaFallback": "GPU (CUDA) falhou, usando CPU em vez disso: {error}",
+  "notice.cohereLanguage": "O Cohere Transcribe não é compatível com {language}. O idioma será detectado automaticamente.",
 
   "error.python.missing": "Os modelos locais precisam do Python 3. {hint} ({error})",
   "error.python.hintMac": "Instale pelo python.org ou com `brew install python` (barra de menus › Boas-vindas…).",
@@ -83,6 +85,7 @@
   "error.download.engine": "Não foi possível instalar o mlx-whisper: {error}",
   "error.download.createDir": "Não foi possível criar a pasta do modelo: {error}",
   "error.download.file": "Não foi possível baixar {file}: {error}",
+  "error.download.gated": "O Hugging Face negou o acesso a {repo}. Abra https://huggingface.co/{repo}, aceite os termos e tente novamente.",
   "error.download.open": "Não foi possível abrir {path}: {error}",
   "error.download.save": "Não foi possível salvar o modelo: {error}",
   "error.download.incomplete": "Download incompleto de {file} ({received} de {size} bytes)",

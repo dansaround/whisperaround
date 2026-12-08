@@ -10,6 +10,8 @@ const dict: Dict = {
       "local:small": "Roda no seu computador, sem internet nem chave de API. Leve e rápido.",
       "local:medium": "Local e privado, mais preciso em troca de mais memória.",
       "local:turbo": "Whisper large-v3 turbo, acelerado no Apple silicon. Precisão máxima, totalmente offline.",
+      "local:cohere-nano": "Cohere Transcribe 2 Nano: leve, preciso e offline. Detecta automaticamente inglês, espanhol e mais 12 idiomas. Sem transcrição ao vivo.",
+      "local:cohere-2b": "Cohere Transcribe 2: o modelo mais preciso da Cohere, mais lento e pesado (4,3 GB). Detecta automaticamente inglês, espanhol e mais 12 idiomas. Sem transcrição ao vivo.",
     },
   },
   pill: {
