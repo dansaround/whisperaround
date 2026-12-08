@@ -234,7 +234,7 @@ pub fn warm_local_model(app: &AppHandle, model: &str) {
     };
     let (app, name) = (app.clone(), name.to_string());
     tauri::async_runtime::spawn_blocking(move || {
-        let installing = local::needs_setup(&app) || local::needs_cuda_setup(&app);
+        let installing = local::needs_setup(&app) || local::needs_cuda_setup(&app, &name);
         if installing {
             set_status(&app, AppStatus::Processing, None);
         }

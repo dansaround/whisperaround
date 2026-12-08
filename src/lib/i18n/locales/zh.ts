@@ -10,6 +10,8 @@ const dict: Dict = {
       "local:small": "在你的电脑上运行，无需联网，无需 API 密钥。轻巧快速。",
       "local:medium": "本地运行、保护隐私，准确度更高，但占用更多内存。",
       "local:turbo": "Whisper large-v3 turbo，经 Apple 芯片加速。顶级准确度，完全离线。",
+      "local:cohere-nano": "Cohere Transcribe 2 Nano 是轻量、精准的离线模型，可自动检测英语、西班牙语等 14 种语言。不支持实时转写。",
+      "local:cohere-2b": "Cohere Transcribe 2 是 Cohere 最精准的模型，速度较慢，体积较大（4.3 GB）。可自动检测英语、西班牙语等 14 种语言。不支持实时转写。",
     },
   },
   pill: {

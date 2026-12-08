@@ -438,7 +438,11 @@ const previewConsentListeners = new Set<() => void>();
 // --- Downloadable local models ----------------------------------------------
 
 /** Browser preview only: a fake 1.6 GB download. */
-let previewLocal: LocalModel[] = [{ id: "local:turbo", size: 1_613_977_880, downloaded: false, downloading: false }];
+let previewLocal: LocalModel[] = [
+  { id: "local:turbo", size: 1_613_977_880, downloaded: false, downloading: false },
+  { id: "local:cohere-nano", size: 915_636_154, downloaded: false, downloading: false },
+  { id: "local:cohere-2b", size: 4_298_331_156, downloaded: false, downloading: false },
+];
 let previewDownloadTimer: ReturnType<typeof setInterval> | undefined;
 const previewLocalListeners = new Set<() => void>();
 const previewDownloadListeners = new Set<(p: ModelDownload) => void>();
