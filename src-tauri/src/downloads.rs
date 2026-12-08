@@ -17,6 +17,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use crate::i18n::{t, tf};
 
 /// Python engine that loads a downloaded checkpoint.
+#[derive(Clone, Copy)]
 pub enum Engine {
     Mlx,
     Transformers,

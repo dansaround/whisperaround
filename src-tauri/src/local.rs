@@ -470,12 +470,22 @@ pub fn ensure_mlx(app: &AppHandle) -> Result<()> {
 
 /// Install the Cohere engine in the shared venv. The cu128 wheels support
 /// Blackwell GPUs such as the RTX 5060 and bundle the CUDA libraries PyTorch needs.
+/// A running worker is dropped afterwards so it doesn't keep packages pip replaced.
 pub fn ensure_cohere(app: &AppHandle) -> Result<()> {
+    if install_cohere(app)? {
+        // Not under INSTALL: `request` takes WORKER first, then INSTALL.
+        *WORKER.lock().unwrap() = None;
+    }
+    Ok(())
+}
+
+/// Returns whether something was installed.
+fn install_cohere(app: &AppHandle) -> Result<bool> {
     let _install = INSTALL.lock().unwrap();
     let venv = venv_dir(app)?;
     let ready = venv.join(".ready-cohere");
     if ready.exists() {
-        return Ok(());
+        return Ok(false);
     }
     let python = venv_with_faster_whisper(app)?;
     let v = output(
@@ -502,7 +512,7 @@ pub fn ensure_cohere(app: &AppHandle) -> Result<()> {
         "pip install transformers[audio]",
     )?;
     std::fs::write(&ready, if cuda { "cuda" } else { "cpu" })?;
-    Ok(())
+    Ok(true)
 }
 
 /// Add the NVIDIA CUDA libraries (cuBLAS and cuDNN 9, which CTranslate2 4.x
