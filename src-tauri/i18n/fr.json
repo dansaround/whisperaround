@@ -33,6 +33,7 @@
   "error.paste.release": "relâchement de la touche de modification : {error}",
   "error.openai.noKey": "Clé API OpenAI non définie. Ajoutez-la dans les Réglages.",
   "error.openai.network": "Erreur réseau : {error}",
+  "error.openai.timeout": "OpenAI n’a pas répondu à temps : {error}",
   "error.openai.status": "OpenAI a répondu {status} : {body}",
   "error.openai.badResponse": "Réponse non valide d’OpenAI : {error}",
   "error.cleanup.empty": "Le modèle n’a renvoyé aucun texte",

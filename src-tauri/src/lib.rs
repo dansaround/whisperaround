@@ -1,5 +1,6 @@
 //! WhisperAround — application setup: state, global shortcut, system tray.
 
+mod api_log;
 mod cleanup;
 mod commands;
 mod cost;
@@ -82,6 +83,7 @@ pub fn run() {
             // another model than the settings window). Send the real ones.
             let _ = app.emit("settings-changed", view);
             *app.state::<history::HistoryState>().0.lock().unwrap() = history::load(&app.handle());
+            api_log::init(app.handle());
             window::localize_titles(&app.handle());
             // Preload a local faster-whisper model if it is the active one.
             commands::warm_local_model(&app.handle(), &model);
@@ -167,6 +169,11 @@ pub fn run() {
             commands::delete_history_entry,
             commands::clear_history,
             commands::open_releases,
+            commands::api_errors,
+            commands::clear_api_errors,
+            commands::export_api_errors,
+            commands::check_openai,
+            commands::open_openai_status,
             commands::fit_window,
             commands::open_settings,
             commands::check_python,

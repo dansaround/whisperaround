@@ -33,6 +33,7 @@
   "error.paste.release": "beim Loslassen der Sondertaste: {error}",
   "error.openai.noKey": "Kein OpenAI-API-Schlüssel festgelegt. In den Einstellungen hinzufügen.",
   "error.openai.network": "Netzwerkfehler: {error}",
+  "error.openai.timeout": "OpenAI hat nicht rechtzeitig geantwortet: {error}",
   "error.openai.status": "OpenAI antwortete mit {status}: {body}",
   "error.openai.badResponse": "Ungültige Antwort von OpenAI: {error}",
   "error.cleanup.empty": "Das Modell hat keinen Text zurückgegeben",

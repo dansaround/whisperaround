@@ -110,7 +110,11 @@ pub fn start(app: &AppHandle, api_key: String, opts: Options, live_typing: bool)
     tauri::async_runtime::spawn(async move {
         let result = run(&app, &api_key, &opts, rx, fragments).await;
         if let Err(e) = &result {
-            eprintln!("[whisperaround] live transcription failed: {e:#}");
+            let detail = crate::api_log::redact(format!("{e:#}"), &[&api_key]);
+            eprintln!("[whisperaround] live transcription failed: {detail}");
+            if e.to_string() != "cancelled" {
+                crate::api_log::record("live", whisper::LIVE_MODEL, "live", None, &detail);
+            }
         }
         // `run` dropped its fragment sender: wait until the queued text is typed.
         if let Some(handle) = typer_thread {

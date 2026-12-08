@@ -33,6 +33,7 @@
   "error.paste.release": "修飾キーの解放：{error}",
   "error.openai.noKey": "OpenAIのAPIキーが設定されていません。設定で追加してください。",
   "error.openai.network": "ネットワークエラー：{error}",
+  "error.openai.timeout": "OpenAI から時間内に応答がありませんでした：{error}",
   "error.openai.status": "OpenAIからの応答（{status}）：{body}",
   "error.openai.badResponse": "OpenAIからの応答が無効です：{error}",
   "error.cleanup.empty": "モデルがテキストを返しませんでした",

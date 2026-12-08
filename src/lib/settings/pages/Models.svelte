@@ -7,8 +7,11 @@
   import { local, formatBytes } from "../../localModels.svelte";
   import Select from "../ui/Select.svelte";
   import Toggle from "../ui/Toggle.svelte";
-  import { cancelModelDownload, checkPython, downloadModel, gpuInfo, openPythonInstall, setModel, IS_MAC, IS_WINDOWS, DOWNLOAD_CANCELLED } from "../../ipc";
-  import type { GpuInfo, LocalDevice } from "../../types";
+  import {
+    apiErrors, cancelModelDownload, checkOpenai, checkPython, clearApiErrors, downloadModel, exportApiErrors,
+    gpuInfo, openOpenaiStatus, openPythonInstall, setModel, IS_MAC, IS_WINDOWS, DOWNLOAD_CANCELLED,
+  } from "../../ipc";
+  import type { ApiCheck, ApiError, GpuInfo, LocalDevice } from "../../types";
   import { t, intlLocale, type Key } from "../../i18n/index.svelte";
   import { EMPTY_COST } from "../../types";
 
@@ -16,6 +19,11 @@
   const activeMode = $derived(v.modes.find((m) => m.id === v.activeMode));
   let key = $state("");
   let savingKey = $state(false);
+  let checking = $state(false);
+  let clearing = $state(false);
+  let connection = $state<ApiCheck | null>(null);
+  let errors = $state<ApiError[]>([]);
+  const lastError = $derived(errors.at(-1));
   /** undefined = checking, null = missing. */
   let python = $state<string | null | undefined>(undefined);
 
@@ -39,11 +47,50 @@
   );
 
   onMount(() => {
+    refreshErrors().catch((e) => store.notify(String(e), "error"));
     if (!IS_MAC) gpuInfo().then((g) => (gpu = g)).catch(() => {});
     checkPython()
       .then((p) => (python = p))
       .catch(() => (python = null));
   });
+
+  async function refreshErrors() {
+    errors = await apiErrors();
+  }
+
+  async function checkConnection() {
+    checking = true;
+    connection = null;
+    try {
+      connection = await checkOpenai();
+      await refreshErrors();
+    } catch (e) {
+      store.notify(String(e), "error");
+    } finally {
+      checking = false;
+    }
+  }
+
+  async function exportErrors() {
+    try {
+      await exportApiErrors();
+      store.notify(t("models.api.exported"));
+    } catch (e) {
+      store.notify(String(e), "error");
+    }
+  }
+
+  async function clearErrors() {
+    clearing = true;
+    try {
+      await clearApiErrors();
+      await refreshErrors();
+    } catch (e) {
+      store.notify(String(e), "error");
+    } finally {
+      clearing = false;
+    }
+  }
 
   async function saveKey() {
     if (!key.trim()) return;
@@ -155,6 +202,49 @@
           <span>{t("models.cost.transcription")} {formatUsd(cost.transcribeUsdMicros)}</span>
           <span class="dot">·</span>
           <span>{t("models.cost.cleanup")} {formatUsd(cost.cleanupUsdMicros)}</span>
+        {/if}
+      </div>
+    </div>
+    <div class="card">
+      <div class="row tall">
+        <div class="row-text">
+          <strong>{t("models.api.connection")}</strong>
+          <small>{t("models.api.connectionSub")}</small>
+        </div>
+        <div class="control">
+          <button class="pill-button small" disabled={checking || clearing} onclick={checkConnection}>
+            {t(checking ? "models.api.checking" : "models.api.check")}
+          </button>
+          <button class="link" onclick={() => openOpenaiStatus().catch((e) => store.notify(String(e), "error"))}>
+            {t("models.api.status")}
+          </button>
+        </div>
+      </div>
+      {#if connection}
+        <div class="cost-break api-result" role="status">
+          <span class="badge" class:green={connection.result === "ok"} class:orange={connection.result !== "ok"}>
+            {t(`models.api.result.${connection.result}`, { ms: connection.latencyMs })}
+          </span>
+          {#if connection.detail}<small>{connection.detail}</small>{/if}
+        </div>
+      {/if}
+      <div class="row tall api-errors">
+        <div class="row-text">
+          <strong>{t("models.api.errors")}</strong>
+          <small>{errors.length ? t("models.api.errorsCount", { n: errors.length }) : t("models.api.errorsNone")}</small>
+          {#if lastError}
+            <small>
+              {new Date(lastError.ts).toLocaleString(intlLocale())} · {lastError.endpoint}
+              {#if lastError.status !== null} · {lastError.status}{/if}
+            </small>
+            {#if lastError.detail}<small class="api-detail">{lastError.detail}</small>{/if}
+          {/if}
+        </div>
+        {#if lastError}
+          <div class="control">
+            <button class="pill-button small" disabled={clearing} onclick={exportErrors}>{t("models.api.export")}</button>
+            <button class="link" disabled={checking || clearing} onclick={clearErrors}>{t("models.api.clear")}</button>
+          </div>
         {/if}
       </div>
     </div>
@@ -319,6 +409,25 @@
   .cost-break .dot {
     margin: 0 7px;
     color: var(--text-3);
+  }
+  .api-result {
+    flex-direction: column;
+    align-items: flex-start;
+    word-break: break-word;
+  }
+  .api-result .badge {
+    white-space: normal;
+  }
+  .api-errors {
+    border-top: 1px solid var(--line);
+  }
+  .api-detail {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    word-break: break-word;
   }
   .key-input:focus-within {
     border-color: var(--accent);

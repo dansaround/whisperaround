@@ -44,6 +44,7 @@
 
   "error.openai.noKey": "OpenAI API key not set. Add it in Settings.",
   "error.openai.network": "Network error: {error}",
+  "error.openai.timeout": "OpenAI didn't answer in time: {error}",
   "error.openai.status": "OpenAI responded {status}: {body}",
   "error.openai.badResponse": "Invalid response from OpenAI: {error}",
   "error.cleanup.empty": "The model returned no text",
