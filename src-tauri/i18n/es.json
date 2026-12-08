@@ -46,6 +46,7 @@
 
   "error.openai.noKey": "Falta la clave de API de OpenAI. Añádela en Ajustes.",
   "error.openai.network": "Error de red: {error}",
+  "error.openai.timeout": "OpenAI no respondió a tiempo: {error}",
   "error.openai.status": "OpenAI respondió {status}: {body}",
   "error.openai.badResponse": "Respuesta no válida de OpenAI: {error}",
   "error.cleanup.empty": "El modelo no devolvió texto",

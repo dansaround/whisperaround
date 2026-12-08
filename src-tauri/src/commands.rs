@@ -1,8 +1,12 @@
 //! Tauri commands exposed to the frontend (`src/lib/ipc.ts`).
 
+use std::time::{Duration, Instant};
+
+use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_updater::UpdaterExt;
 
+use crate::api_log;
 use crate::downloads;
 use crate::history;
 use crate::i18n::tf;
@@ -506,10 +510,21 @@ pub fn export_meeting(app: AppHandle, file_name: String, content: String) -> Res
 }
 
 const RELEASES_URL: &str = "https://github.com/dansaround/whisperaround/releases";
+const OPENAI_STATUS_URL: &str = "https://status.openai.com";
 
 /// Open the release notes on GitHub ("View all changes").
 #[tauri::command]
 pub fn open_releases() -> Result<(), String> {
+    open_url(RELEASES_URL)
+}
+
+/// Open the OpenAI service status page.
+#[tauri::command]
+pub fn open_openai_status() -> Result<(), String> {
+    open_url(OPENAI_STATUS_URL)
+}
+
+fn open_url(url: &str) -> Result<(), String> {
     let program = if cfg!(windows) {
         "explorer"
     } else if cfg!(target_os = "macos") {
@@ -518,8 +533,100 @@ pub fn open_releases() -> Result<(), String> {
         "xdg-open"
     };
     std::process::Command::new(program)
-        .arg(RELEASES_URL)
+        .arg(url)
         .spawn()
         .map(|_| ())
         .map_err(|e| tf("error.browser.open", &[("error", &e)]))
+}
+
+/// Return the locally recorded OpenAI errors, oldest first.
+#[tauri::command]
+pub fn api_errors() -> Vec<api_log::ApiError> {
+    api_log::list()
+}
+
+/// Delete the local OpenAI error log.
+#[tauri::command]
+pub fn clear_api_errors() -> Result<(), String> {
+    api_log::clear()
+}
+
+/// Save a diagnostic JSON file in the meetings folder and open it.
+#[tauri::command]
+pub fn export_api_errors(app: AppHandle) -> Result<String, String> {
+    let fail = |e: &dyn std::fmt::Display| tf("meeting.error.export", &[("error", e)]);
+    let content = serde_json::to_string_pretty(&serde_json::json!({
+        "app": "WhisperAround",
+        "version": app.package_info().version.to_string(),
+        "os": std::env::consts::OS,
+        "exported": history::now_ms(),
+        "errors": api_log::list(),
+    })).map_err(|e| fail(&e))?;
+    let file_name = format!("whisperaround-api-errors-{}.json", chrono::Local::now().format("%Y-%m-%d-%H%M"));
+    let dir = meeting::export_dir(&app)?;
+    std::fs::create_dir_all(&dir).map_err(|e| fail(&e))?;
+    let path = dir.join(file_name);
+    std::fs::write(&path, content).map_err(|e| fail(&e))?;
+    meeting::open_path(&path);
+    Ok(path.to_string_lossy().into_owned())
+}
+
+/// Outcome of an authenticated request to OpenAI's models endpoint.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ApiCheck {
+    /// Connection or HTTP error classification used by Models.
+    pub result: &'static str,
+    /// HTTP status, when available.
+    pub status: Option<u16>,
+    /// Time taken by the check in milliseconds.
+    pub latency_ms: u64,
+    /// Redacted diagnostic detail, when available.
+    pub detail: String,
+}
+
+/// Check whether OpenAI responds to the configured key.
+#[tauri::command]
+pub async fn check_openai(app: AppHandle) -> ApiCheck {
+    let key = app.state::<AppState>().settings.lock().unwrap().openai_api_key.clone();
+    if key.trim().is_empty() {
+        return ApiCheck { result: "noKey", status: None, latency_ms: 0, detail: String::new() };
+    }
+
+    let started = Instant::now();
+    let response = reqwest::Client::new()
+        .get("https://api.openai.com/v1/models")
+        .bearer_auth(&key)
+        .timeout(Duration::from_secs(10))
+        .send()
+        .await;
+    let (result, status, detail) = match response {
+        Ok(response) => {
+            let status = response.status().as_u16();
+            if status == 200 {
+                ("ok", Some(status), String::new())
+            } else {
+                let body = response.text().await.unwrap_or_else(|e| api_log::chain(&e));
+                let result = match status {
+                    401 => "badKey",
+                    403 => "forbidden",
+                    429 if body.contains("insufficient_quota") => "quota",
+                    429 => "rateLimit",
+                    500.. => "outage",
+                    _ => "other",
+                };
+                (result, Some(status), body)
+            }
+        }
+        Err(e) => {
+            let result = if e.is_timeout() { "timeout" } else { "network" };
+            (result, None, api_log::chain(&e))
+        }
+    };
+    let latency_ms = started.elapsed().as_millis() as u64;
+    let detail: String = api_log::redact(detail, &[&key]).chars().take(500).collect();
+    if result != "ok" {
+        api_log::record("check", "models", result, status, &detail);
+    }
+    ApiCheck { result, status, latency_ms, detail }
 }

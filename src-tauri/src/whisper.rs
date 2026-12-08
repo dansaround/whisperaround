@@ -3,6 +3,7 @@
 use anyhow::{anyhow, Result};
 use serde::Deserialize;
 
+use crate::api_log;
 use crate::i18n::{t, tf};
 
 const ENDPOINT: &str = "https://api.openai.com/v1/audio/transcriptions";
@@ -69,18 +70,32 @@ pub async fn transcribe(api_key: &str, model: &str, wav: Vec<u8>, opts: &Options
         .multipart(form)
         .send()
         .await
-        .map_err(|e| anyhow!(tf("error.openai.network", &[("error", &e)])))?;
+        .map_err(|e| {
+            let detail = api_log::redact(api_log::chain(&e), &[api_key]);
+            let (kind, message) = if e.is_timeout() {
+                ("timeout", "error.openai.timeout")
+            } else {
+                ("network", "error.openai.network")
+            };
+            api_log::record("transcribe", model, kind, None, &detail);
+            anyhow!(tf(message, &[("error", &detail)]))
+        })?;
 
     let status = resp.status();
     if !status.is_success() {
-        let body = resp.text().await.unwrap_or_default();
+        let body = api_log::redact(resp.text().await.unwrap_or_default(), &[api_key]);
+        api_log::record("transcribe", model, "status", Some(status.as_u16()), &body);
         return Err(anyhow!(tf("error.openai.status", &[("status", &status), ("body", &body)])));
     }
 
     let parsed: TranscriptionResponse = resp
         .json()
         .await
-        .map_err(|e| anyhow!(tf("error.openai.badResponse", &[("error", &e)])))?;
+        .map_err(|e| {
+            let detail = api_log::redact(api_log::chain(&e), &[api_key]);
+            api_log::record("transcribe", model, "badResponse", Some(status.as_u16()), &detail);
+            anyhow!(tf("error.openai.badResponse", &[("error", &e)]))
+        })?;
     Ok(parsed.text)
 }
 

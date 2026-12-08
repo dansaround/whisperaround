@@ -33,6 +33,7 @@
   "error.paste.release": "rilascio del tasto modificatore: {error}",
   "error.openai.noKey": "Chiave API di OpenAI non impostata. Aggiungila nelle Impostazioni.",
   "error.openai.network": "Errore di rete: {error}",
+  "error.openai.timeout": "OpenAI non ha risposto in tempo: {error}",
   "error.openai.status": "OpenAI ha risposto {status}: {body}",
   "error.openai.badResponse": "Risposta non valida da OpenAI: {error}",
   "error.cleanup.empty": "Il modello non ha restituito testo",

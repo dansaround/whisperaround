@@ -8,6 +8,8 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { getVersion } from "@tauri-apps/api/app";
 import type {
+  ApiCheck,
+  ApiError,
   AppStatus,
   GpuInfo,
   History,
@@ -576,6 +578,54 @@ export function openReleases(): Promise<void> {
     return Promise.resolve();
   }
   return invoke("open_releases");
+}
+
+/** Read the local OpenAI error log, oldest first. */
+export function apiErrors(): Promise<ApiError[]> {
+  if (!IN_TAURI) return Promise.resolve([]);
+  return invoke("api_errors");
+}
+
+/** Delete the local OpenAI error log. */
+export function clearApiErrors(): Promise<void> {
+  if (!IN_TAURI) return Promise.resolve();
+  return invoke("clear_api_errors");
+}
+
+/** Export the OpenAI error log as JSON and return the file path. */
+export async function exportApiErrors(): Promise<string> {
+  if (!IN_TAURI) {
+    const now = new Date();
+    const stamp = now.toISOString().slice(0, 16).replace("T", "-").replace(":", "");
+    const fileName = `whisperaround-api-errors-${stamp}.json`;
+    const content = JSON.stringify({
+      app: "WhisperAround",
+      version: await appVersion(),
+      os: "browser",
+      exported: now.getTime(),
+      errors: [],
+    }, null, 2);
+    const url = URL.createObjectURL(new Blob([content], { type: "application/json" }));
+    Object.assign(document.createElement("a"), { href: url, download: fileName }).click();
+    URL.revokeObjectURL(url);
+    return fileName;
+  }
+  return invoke("export_api_errors");
+}
+
+/** Check whether OpenAI responds to the configured key. */
+export function checkOpenai(): Promise<ApiCheck> {
+  if (!IN_TAURI) return Promise.resolve({ result: "other", status: null, latencyMs: 0, detail: "" });
+  return invoke("check_openai");
+}
+
+/** Open the OpenAI service status page. */
+export function openOpenaiStatus(): Promise<void> {
+  if (!IN_TAURI) {
+    window.open("https://status.openai.com", "_blank", "noopener");
+    return Promise.resolve();
+  }
+  return invoke("open_openai_status");
 }
 
 /** Dismiss the first-launch welcome window for good. */

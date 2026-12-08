@@ -8,6 +8,7 @@ use anyhow::{anyhow, Result};
 use serde::Deserialize;
 use serde_json::{json, Value};
 
+use crate::api_log;
 use crate::i18n::{t, tf};
 
 const ENDPOINT: &str = "https://api.openai.com/v1/responses";
@@ -159,21 +160,37 @@ pub async fn clean(api_key: &str, text: &str, vocabulary: &[String]) -> Result<C
         .json(&body)
         .send()
         .await
-        .map_err(|e| anyhow!(tf("error.openai.network", &[("error", &e)])))?;
+        .map_err(|e| {
+            let detail = api_log::redact(api_log::chain(&e), &[api_key, text.trim()]);
+            let (kind, message) = if e.is_timeout() {
+                ("timeout", "error.openai.timeout")
+            } else {
+                ("network", "error.openai.network")
+            };
+            api_log::record("cleanup", MODEL, kind, None, &detail);
+            anyhow!(tf(message, &[("error", &detail)]))
+        })?;
 
     let status = resp.status();
     if !status.is_success() {
-        let body = resp.text().await.unwrap_or_default();
+        let body = api_log::redact(resp.text().await.unwrap_or_default(), &[api_key, text.trim()]);
+        api_log::record("cleanup", MODEL, "status", Some(status.as_u16()), &body);
         return Err(anyhow!(tf("error.openai.status", &[("status", &status), ("body", &body)])));
     }
 
     let reply: ResponsesReply = resp
         .json()
         .await
-        .map_err(|e| anyhow!(tf("error.openai.badResponse", &[("error", &e)])))?;
+        .map_err(|e| {
+            let detail = api_log::redact(api_log::chain(&e), &[api_key, text.trim()]);
+            api_log::record("cleanup", MODEL, "badResponse", Some(status.as_u16()), &detail);
+            anyhow!(tf("error.openai.badResponse", &[("error", &e)]))
+        })?;
     let cleaned = reply_text(&reply);
     if cleaned.is_empty() {
-        return Err(anyhow!(t("error.cleanup.empty")));
+        let detail = t("error.cleanup.empty");
+        api_log::record("cleanup", MODEL, "badResponse", Some(status.as_u16()), &detail);
+        return Err(anyhow!(detail));
     }
     let instructions = body["instructions"].as_str().unwrap_or("");
     Ok(Cleaned {

@@ -1,5 +1,30 @@
 /** English strings: models. Source of truth for every other locale. */
 export default {
+  api: {
+    connection: "Connection",
+    connectionSub: "Checks whether the app can reach OpenAI with your API key.",
+    check: "Check connection",
+    checking: "Checking…",
+    status: "OpenAI status",
+    errors: "API errors",
+    errorsCount: "{n} errors logged",
+    errorsNone: "No errors logged",
+    export: "Export",
+    exported: "Saved the error log",
+    clear: "Clear",
+    result: {
+      ok: "OK · {ms} ms",
+      noKey: "No API key set",
+      network: "Can’t reach api.openai.com — check your internet, VPN, proxy or firewall",
+      timeout: "api.openai.com didn’t answer in time — your connection or OpenAI is slow",
+      badKey: "OpenAI rejected the API key — create a new one",
+      forbidden: "The key can’t use this API — check the project’s permissions",
+      quota: "No credit available for this key’s project — check billing and the project’s limits",
+      rateLimit: "Too many requests — try again in a minute",
+      outage: "OpenAI is having problems — check its status page",
+      other: "Unexpected answer from OpenAI",
+    },
+  },
   openai: {
     apiKey: "API key",
     configured: "Configured",

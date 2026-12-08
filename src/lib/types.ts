@@ -13,6 +13,24 @@ export interface StatusEvent {
   message?: string | null;
 }
 
+/** A locally recorded OpenAI failure. */
+export interface ApiError {
+  ts: number;
+  endpoint: string;
+  model: string;
+  kind: string;
+  status: number | null;
+  detail: string;
+}
+
+/** Result of the authenticated OpenAI connection check. */
+export interface ApiCheck {
+  result: "ok" | "noKey" | "network" | "timeout" | "badKey" | "forbidden" | "quota" | "rateLimit" | "outage" | "other";
+  status: number | null;
+  latencyMs: number;
+  detail: string;
+}
+
 export type Theme = "auto" | "light" | "dark";
 export type PillStyle = "classic" | "mini" | "none";
 export type PillPosition = "top" | "bottom";

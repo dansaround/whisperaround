@@ -46,6 +46,7 @@
 
   "error.openai.noKey": "Chave de API da OpenAI não definida. Adicione-a nos Ajustes.",
   "error.openai.network": "Erro de rede: {error}",
+  "error.openai.timeout": "A OpenAI não respondeu a tempo: {error}",
   "error.openai.status": "A OpenAI respondeu {status}: {body}",
   "error.openai.badResponse": "Resposta inválida da OpenAI: {error}",
   "error.cleanup.empty": "O modelo não devolveu texto",
