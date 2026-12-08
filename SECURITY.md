@@ -8,10 +8,10 @@ al código que lo implementa.
 
 | Pregunta | Respuesta | Dónde verlo |
 | --- | --- | --- |
-| ¿A dónde se envía? | Solo a `api.openai.com`, como cabecera `Authorization: Bearer`: a `https://api.openai.com/v1/audio/transcriptions` (o `wss://api.openai.com/v1/realtime` con `gpt-live-transcribe`) cuando transcribes con un modelo de OpenAI, y a `https://api.openai.com/v1/responses` si activas 'Limpiar el dictado con IA'. | [`whisper.rs`](src-tauri/src/whisper.rs), [`live.rs`](src-tauri/src/live.rs) y [`cleanup.rs`](src-tauri/src/cleanup.rs) (test `key_goes_only_to_openai_over_https` en `whisper.rs` y `cleanup.rs`) |
+| ¿A dónde se envía? | Solo a `api.openai.com`, como cabecera `Authorization: Bearer`: a `https://api.openai.com/v1/audio/transcriptions` (o `wss://api.openai.com/v1/realtime` con `gpt-live-transcribe`) cuando transcribes con un modelo de OpenAI, a `https://api.openai.com/v1/responses` si activas 'Limpiar el dictado con IA', y a `https://api.openai.com/v1/models` cuando pulsas 'Comprobar conexión' en Modelos. | [`whisper.rs`](src-tauri/src/whisper.rs), [`commands.rs`](src-tauri/src/commands.rs) (`check_openai`), [`live.rs`](src-tauri/src/live.rs) y [`cleanup.rs`](src-tauri/src/cleanup.rs) (test `key_goes_only_to_openai_over_https` en `whisper.rs` y `cleanup.rs`) |
 | ¿Dónde se guarda? | Windows: Administrador de credenciales (cifrado con DPAPI, ligado a tu usuario). macOS: Llavero. Linux: archivo de ajustes de la app. Nunca en `settings.json` en Windows/macOS. | [`src-tauri/src/secret.rs`](src-tauri/src/secret.rs), [`src-tauri/src/settings.rs`](src-tauri/src/settings.rs) (test `key_stays_out_of_the_file_when_the_os_store_exists`) |
 | ¿La ve la interfaz (webview)? | No. El frontend solo recibe `apiKeyConfigured: true/false`; la key nunca vuelve del proceso Rust. | `SettingsView` en [`settings.rs`](src-tauri/src/settings.rs) (test `view_never_contains_the_key`) |
-| ¿Se registra en logs? | No. Los errores de OpenAI se muestran tal cual los devuelve la API (que enmascara la key). | [`whisper.rs`](src-tauri/src/whisper.rs) |
+| ¿Se registra en logs? | No. Los errores de OpenAI se guardan en `api_errors.json`, dentro de la carpeta de datos de la app (máximo 200), con la key borrada del texto antes de escribirlo. Solo salen de tu equipo si tú exportas el registro. | [`api_log.rs`](src-tauri/src/api_log.rs) (`redact`) |
 
 Las versiones anteriores a la 0.1.5 guardaban la key en `settings.json`; al
 abrir la 0.1.5 se mueve automáticamente al llavero y se borra del archivo.
@@ -29,8 +29,10 @@ las conexiones que hace:
 | `api.openai.com` | Al transcribir con un modelo de OpenAI | El audio grabado (WAV), tu API key y, si lo configuras, el idioma. El vocabulario está en pausa (Coming soon) y no se envía |
 | `api.openai.com` | Después de cada dictado de 4 palabras o más, solo si activas 'Limpiar el dictado con IA' (Modelos; desactivado por defecto), también con un modelo local | El texto dictado y tu API key. Las reuniones no se envían |
 | `pypi.org` | La primera vez que usas un modelo local | Descarga del paquete `faster-whisper` en un entorno privado de la app |
+| `pypi.org` y `download.pytorch.org` | La primera vez que usas un modelo Cohere Transcribe 2 | Descarga de `torch`, `torchaudio` (build CUDA si hay GPU NVIDIA, CPU si no) y `transformers` en el mismo entorno privado |
 | `pypi.org` | Al elegir 'GPU' en Modelos › Procesador | Descarga de `nvidia-cublas-cu12` y `nvidia-cudnn-cu12` (bibliotecas CUDA de NVIDIA) en el mismo entorno privado |
 | `huggingface.co` | La primera vez que usas cada modelo local (o al descargar uno desde Modelos, en Mac) | Descarga del modelo, fijada a una revisión concreta |
+| `api.openai.com` | Al pulsar 'Comprobar conexión' en Modelos | Una consulta a `/v1/models` con tu API key, para saber si responde la API |
 | `github.com` | Al abrir la app | Consulta si hay versión nueva (`latest.json`); no envía datos tuyos |
 
 Con un modelo local, el audio no sale de tu equipo; el texto dictado tampoco,
