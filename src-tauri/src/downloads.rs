@@ -1,8 +1,8 @@
 //! Local models downloaded on request (Models page) instead of implicitly on
-//! first use: big MLX checkpoints for the Apple Silicon GPU. Files are pinned
-//! to a Hugging Face revision and land in the app's data dir; the download
-//! reports progress (`model-download`), resumes from a `.part` file after a
-//! network error and can be cancelled.
+//! first use: Whisper turbo for MLX and Cohere Transcribe for Transformers.
+//! Files are pinned to a Hugging Face revision and land in the app's data dir.
+//! The download reports progress (`model-download`), resumes from a `.part`
+//! file after a network error and can be cancelled.
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -16,9 +16,17 @@ use tauri::{AppHandle, Emitter, Manager};
 
 use crate::i18n::{t, tf};
 
+/// Python engine that loads a downloaded checkpoint.
+#[derive(Clone, Copy)]
+pub enum Engine {
+    Mlx,
+    Transformers,
+}
+
 pub struct Downloadable {
     /// Local model name (`local:<name>` in settings).
     pub name: &'static str,
+    pub engine: Engine,
     repo: &'static str,
     revision: &'static str,
     /// File name and exact size in bytes.
@@ -27,17 +35,60 @@ pub struct Downloadable {
 
 const TURBO: Downloadable = Downloadable {
     name: "turbo",
+    engine: Engine::Mlx,
     repo: "mlx-community/whisper-large-v3-turbo",
     revision: "a4aaeec0636e6fef84abdcbe3544cb2bf7e9f6fb",
     files: &[("config.json", 268), ("weights.safetensors", 1_613_977_612)],
 };
 
-/// Downloadable models this machine can run (MLX needs Apple Silicon).
+const COHERE_NANO: Downloadable = Downloadable {
+    name: "cohere-nano",
+    engine: Engine::Transformers,
+    repo: "CohereLabs/cohere-transcribe-2.0-nano",
+    revision: "5c711e69110b7a9759876fe2e1ad4d831ab7bdc8",
+    files: &[
+        ("alignment_tokenizer/tokenizer.json", 1_639_617),
+        ("alignment_tokenizer/tokenizer_config.json", 269),
+        ("chat_template.jinja", 1_921),
+        ("config.json", 1_936),
+        ("fp8_scales.safetensors", 18_552),
+        ("generation_config.json", 250),
+        ("model.safetensors", 912_147_414),
+        ("processor_config.json", 1_187),
+        ("special_tokens_map.json", 4_086),
+        ("tokenizer.json", 1_816_684),
+        ("tokenizer_config.json", 4_238),
+    ],
+};
+
+const COHERE_2B: Downloadable = Downloadable {
+    name: "cohere-2b",
+    engine: Engine::Transformers,
+    repo: "CohereLabs/cohere-transcribe-2.0",
+    revision: "48365bd792a8542f8a833ee468c261106a9dc80d",
+    files: &[
+        ("alignment_tokenizer/tokenizer.json", 1_639_617),
+        ("alignment_tokenizer/tokenizer_config.json", 269),
+        ("chat_template.jinja", 1_921),
+        ("config.json", 1_938),
+        ("fp8_scales.safetensors", 37_400),
+        ("generation_config.json", 250),
+        ("model.safetensors", 4_294_823_566),
+        ("processor_config.json", 1_187),
+        ("special_tokens_map.json", 4_086),
+        ("tokenizer.json", 1_816_684),
+        ("tokenizer_config.json", 4_238),
+    ],
+};
+
+/// Downloadable models this machine can run.
 fn catalog() -> &'static [Downloadable] {
     if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
-        &[TURBO]
-    } else {
+        &[TURBO, COHERE_NANO, COHERE_2B]
+    } else if cfg!(all(target_os = "macos", target_arch = "x86_64")) {
         &[]
+    } else {
+        &[COHERE_NANO, COHERE_2B]
     }
 }
 
@@ -156,9 +207,12 @@ async fn fetch(app: &AppHandle, d: &'static Downloadable) -> Result<()> {
 
     emit("engine", 0);
     let handle = app.clone();
-    tauri::async_runtime::spawn_blocking(move || crate::local::ensure_mlx(&handle))
-        .await
-        .map_err(|e| anyhow!(tf("error.download.engine", &[("error", &e)])))??;
+    tauri::async_runtime::spawn_blocking(move || match d.engine {
+        Engine::Mlx => crate::local::ensure_mlx(&handle),
+        Engine::Transformers => crate::local::ensure_cohere(&handle),
+    })
+    .await
+    .map_err(|e| anyhow!(tf("error.download.engine", &[("error", &e)])))??;
     cancelled()?;
 
     emit("model", 0);
@@ -194,14 +248,21 @@ async fn fetch_files(dir: &Path, d: &Downloadable, mut progress: impl FnMut(u64)
         if have > 0 {
             req = req.header(reqwest::header::RANGE, format!("bytes={have}-"));
         }
-        let mut resp = req
-            .send()
-            .await
-            .and_then(|r| r.error_for_status())
-            .map_err(|e| anyhow!(tf("error.download.file", &[("file", &file), ("error", &e)])))?;
+        let fetch_failed = |e: reqwest::Error| {
+            anyhow!(tf("error.download.file", &[("file", &file), ("error", &e)]))
+        };
+        let resp = req.send().await.map_err(&fetch_failed)?;
+        if matches!(resp.status(), reqwest::StatusCode::UNAUTHORIZED | reqwest::StatusCode::FORBIDDEN) {
+            bail!(tf("error.download.gated", &[("repo", &d.repo)]));
+        }
+        let mut resp = resp.error_for_status().map_err(fetch_failed)?;
         let resuming = resp.status() == reqwest::StatusCode::PARTIAL_CONTENT;
         if !resuming {
             have = 0;
+        }
+        if let Some(parent) = dest.parent() {
+            std::fs::create_dir_all(parent)
+                .map_err(|e| anyhow!(tf("error.download.createDir", &[("error", &e)])))?;
         }
         let mut out = std::fs::OpenOptions::new()
             .create(true)
@@ -241,6 +302,7 @@ mod tests {
 
     const CONFIG_ONLY: Downloadable = Downloadable {
         name: "turbo",
+        engine: Engine::Mlx,
         repo: TURBO.repo,
         revision: TURBO.revision,
         files: &[("config.json", 268)],

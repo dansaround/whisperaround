@@ -10,6 +10,8 @@ const dict: Dict = {
       "local:small": "컴퓨터에서 직접 실행되며 인터넷도, API 키도 필요 없습니다. 가볍고 빠릅니다.",
       "local:medium": "로컬에서 비공개로 실행됩니다. 메모리를 더 사용하는 대신 더 정확합니다.",
       "local:turbo": "Apple 실리콘에서 가속되는 Whisper large-v3 turbo. 최고의 정확도, 완전한 오프라인.",
+      "local:cohere-nano": "Cohere Transcribe 2 Nano는 가볍고 정확한 오프라인 모델입니다. 영어, 스페인어 등 14개 언어를 자동으로 감지합니다. 실시간 전사는 지원하지 않습니다.",
+      "local:cohere-2b": "Cohere Transcribe 2는 Cohere의 가장 정확한 모델로, 속도가 느리고 용량이 큽니다(4.3GB). 영어, 스페인어 등 14개 언어를 자동으로 감지합니다. 실시간 전사는 지원하지 않습니다.",
     },
   },
   pill: {

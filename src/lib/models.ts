@@ -3,8 +3,9 @@ import { t, td } from "./i18n/index.svelte";
 /**
  * Transcription models offered in the pill dropdown and the settings window.
  * `local:*` ids run on-device with faster-whisper (see `src-tauri/src/local.rs`)
- * or, once downloaded, with MLX on Apple Silicon (`src-tauri/src/downloads.rs`);
- * the rest go to the OpenAI API.
+ * or, once downloaded, with MLX on Apple Silicon or Transformers for Cohere
+ * Transcribe (`src-tauri/src/downloads.rs`).
+ * The other models use the OpenAI API.
  */
 export interface ModelOption {
   id: string;
@@ -51,6 +52,22 @@ export const MODELS: ModelOption[] = [
     label: "whisper large-v3 turbo",
     local: true,
     speed: 5,
+    accuracy: 5,
+    download: true,
+  },
+  {
+    id: "local:cohere-nano",
+    label: "Cohere Transcribe 2 Nano",
+    local: true,
+    speed: 4,
+    accuracy: 5,
+    download: true,
+  },
+  {
+    id: "local:cohere-2b",
+    label: "Cohere Transcribe 2",
+    local: true,
+    speed: 2,
     accuracy: 5,
     download: true,
   },

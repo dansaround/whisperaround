@@ -54,12 +54,14 @@
 
   "error.local.failed": "Local transcription failed: {error}",
   "error.local.notDownloaded": "This model isn't downloaded yet. Download it in Settings › Models library.",
+  "error.local.pythonTooOld": "Cohere Transcribe needs Python 3.11 or newer, but local models use Python {version}. Install a newer Python, then delete {path} so it is created again.",
   "error.local.workerExited": "the faster-whisper process exited unexpectedly",
   "error.local.writeAudio": "Couldn't write the temporary audio file: {error}",
   "error.local.writeScript": "Couldn't write the faster-whisper script: {error}",
   "error.local.start": "Couldn't start faster-whisper: {error}",
   "error.local.noPipe": "Couldn't connect to the faster-whisper process",
   "notice.cudaFallback": "GPU (CUDA) failed, using the CPU instead: {error}",
+  "notice.cohereLanguage": "Cohere Transcribe doesn't support {language}; detecting the language automatically.",
 
   "error.python.missing": "Local models need Python 3. {hint} ({error})",
   "error.python.hintMac": "Install it from python.org or with `brew install python` (tray › Welcome…).",
@@ -83,6 +85,7 @@
   "error.download.engine": "Couldn't install mlx-whisper: {error}",
   "error.download.createDir": "Couldn't create the model folder: {error}",
   "error.download.file": "Couldn't download {file}: {error}",
+  "error.download.gated": "Hugging Face denied access to {repo}. Open https://huggingface.co/{repo}, accept its terms and try again.",
   "error.download.open": "Couldn't open {path}: {error}",
   "error.download.save": "Couldn't save the model: {error}",
   "error.download.incomplete": "Incomplete download of {file} ({received} of {size} bytes)",

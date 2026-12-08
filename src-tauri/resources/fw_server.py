@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Local faster-whisper worker for WhisperAround.
+"""Local transcription worker for WhisperAround.
 
 Spawned by the Rust backend (`src-tauri/src/local.rs`) and kept alive so the
 model stays loaded between dictations; the backend stops it when it sits idle. Speaks JSON lines over stdin/stdout:
@@ -7,6 +7,7 @@ model stays loaded between dictations; the backend stops it when it sits idle. S
     -> {"cmd": "load", "model": "small", "device": "cpu"}
     -> {"cmd": "transcribe", "model": "medium", "device": "cuda", "path": "C:/.../audio.wav"}
     -> {"cmd": "load", "model": "turbo", "mlx": "/.../whisper-large-v3-turbo"}
+    -> {"cmd": "load", "model": "cohere-nano", "hf": "/.../cohere-transcribe-2.0-nano", "device": "cuda"}
     -> {"cmd": "cuda"}
     <- {"ok": true, "text": "..."} | {"ok": false, "error": "..."}
 
@@ -18,6 +19,7 @@ Models are fetched from (or reused in) the Hugging Face cache, so the
 `Systran/faster-whisper-*` checkpoints already downloaded are not fetched again.
 Requests with an `mlx` folder run that (already downloaded) checkpoint with
 mlx-whisper on the Apple Silicon GPU instead (`device` is ignored there).
+Requests with an `hf` folder run the Cohere checkpoint with Transformers.
 """
 import json
 import os
@@ -73,12 +75,47 @@ def get_model(name, device="cpu"):
 
 
 def drop_models():
-    """Free the loaded faster-whisper models (RAM and VRAM)."""
+    """Free models held by this worker (RAM and VRAM)."""
     if _models:
         _models.clear()
         import gc
 
         gc.collect()
+        torch = sys.modules.get("torch")
+        if torch is not None and torch.cuda.is_available():
+            torch.cuda.empty_cache()
+
+
+def get_cohere(folder, device):
+    key = ("hf", folder, device)
+    if key not in _models:
+        drop_models()
+
+        import torch
+        from transformers import AutoModelForSpeechSeq2Seq, AutoProcessor
+
+        if device == "cuda" and not torch.cuda.is_available():
+            raise RuntimeError("torch can't see a CUDA GPU")
+        dtype = torch.bfloat16 if device == "cuda" else torch.float32
+        processor = AutoProcessor.from_pretrained(folder)
+        model = AutoModelForSpeechSeq2Seq.from_pretrained(folder, dtype=dtype).to(device)
+        model.eval()
+        _models[key] = (processor, model)
+    return _models[key]
+
+
+def transcribe_cohere(folder, audio, language, device):
+    import torch
+
+    processor, model = get_cohere(folder, device)
+    with torch.inference_mode():
+        inputs = processor.apply_transcription_request(
+            audio, language=language or None, transcript_mode="clean"
+        ).to(model.device, dtype=model.dtype)
+        outputs = model.generate(**inputs)
+        return processor.decode(
+            outputs, skip_special_tokens=True, audio_chunk_index=inputs["audio_chunk_index"]
+        )[0].strip()
 
 
 def load_wav(path):
@@ -134,7 +171,10 @@ def warm_mlx(folder):
     transcribe_mlx(folder, np.zeros(SR, dtype=np.float32))
 
 
-def transcribe(name, path, language=None, mlx=None, device="cpu"):
+def transcribe(name, path, language=None, mlx=None, device="cpu", hf=None):
+    if hf:
+        audio = speech_only(load_wav(path))
+        return transcribe_cohere(hf, audio, language, device) if audio.size else ""
     if mlx:
         audio = speech_only(load_wav(path))
         return transcribe_mlx(mlx, audio, language) if audio.size else ""
@@ -159,6 +199,9 @@ def main():
             if cmd == "load" and req.get("mlx"):
                 warm_mlx(req["mlx"])
                 reply({"ok": True, "text": ""})
+            elif cmd == "load" and req.get("hf"):
+                get_cohere(req["hf"], req.get("device", "cpu"))
+                reply({"ok": True, "text": ""})
             elif cmd == "load":
                 get_model(req["model"], req.get("device", "cpu"))
                 reply({"ok": True, "text": ""})
@@ -171,6 +214,7 @@ def main():
                         req.get("language"),
                         req.get("mlx"),
                         req.get("device", "cpu"),
+                        req.get("hf"),
                     ),
                 })
             elif cmd == "cuda":
