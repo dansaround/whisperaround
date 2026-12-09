@@ -396,6 +396,9 @@ const dict: Dict = {
       title: "Limpiar el dictado con IA",
       sub: "Quita muletillas y autocorrecciones, corrige la puntuación y convierte las enumeraciones dictadas en listas. Si está activado, el texto dictado se envía a OpenAI, también con modelos locales. Añade 2–3 s.",
       needsKey: "Necesita una clave de API de OpenAI. Añádela arriba para activarlo.",
+      last: "Última limpieza",
+      average: "Promedio de las últimas {n}",
+      transcription: "Transcripción",
     },
     cost: {
       title: "Uso de la API",

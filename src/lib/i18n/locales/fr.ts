@@ -400,6 +400,9 @@ const dict: Dict = {
       title: "Nettoyer la dictée avec l’IA",
       sub: "Supprime les mots de remplissage et les reprises, corrige la ponctuation et transforme les énumérations dictées en listes. Activé, le texte dicté est envoyé à OpenAI, même avec un modèle local. Ajoute 2 à 3 s.",
       needsKey: "Nécessite une clé d’API OpenAI. Ajoutez-la ci-dessus pour l’activer.",
+      last: "Dernier nettoyage",
+      average: "Moyenne des {n} derniers",
+      transcription: "Transcription",
     },
     cost: {
       title: "Usage de l’API",

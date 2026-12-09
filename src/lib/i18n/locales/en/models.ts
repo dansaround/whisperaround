@@ -70,6 +70,9 @@ export default {
     title: "Clean up dictation with AI",
     sub: "Removes filler words and self-corrections, fixes punctuation and writes spoken lists as lists. When on, the dictated text is sent to OpenAI, also with local models. Adds 2–3 s.",
     needsKey: "Needs an OpenAI API key. Add one above to turn it on.",
+    last: "Last cleanup",
+    average: "Average of the last {n}",
+    transcription: "Transcription",
   },
   cost: {
     title: "API usage",

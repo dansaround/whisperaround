@@ -400,6 +400,9 @@ const dict: Dict = {
       title: "Ripulisci la dettatura con l’IA",
       sub: "Rimuove intercalari e autocorrezioni, sistema la punteggiatura e trasforma gli elenchi dettati in liste. Se è attiva, il testo dettato viene inviato a OpenAI, anche con i modelli locali. Aggiunge 2–3 s.",
       needsKey: "Richiede una chiave API di OpenAI. Aggiungila qui sopra per attivarla.",
+      last: "Ultima pulizia",
+      average: "Media delle ultime {n}",
+      transcription: "Trascrizione",
     },
     cost: {
       title: "Uso dell’API",

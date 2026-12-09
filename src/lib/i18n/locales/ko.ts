@@ -395,6 +395,9 @@ const dict: Dict = {
       title: "AI로 받아쓰기 다듬기",
       sub: "군말과 말 바꿈을 지우고, 문장 부호를 고치고, 말로 나열한 항목을 목록으로 만듭니다. 켜 두면 받아쓴 텍스트가 OpenAI로 전송되며, 로컬 모델을 쓸 때도 마찬가지입니다. 2~3초가 더 걸립니다.",
       needsKey: "OpenAI API 키가 필요합니다. 위에서 키를 추가하면 켤 수 있습니다.",
+      last: "마지막 정리",
+      average: "최근 {n}회 평균",
+      transcription: "전사",
     },
     cost: {
       title: "API 사용량",

@@ -29,6 +29,12 @@ pub struct Entry {
     /// A meeting transcript (multi-line text, never pasted).
     #[serde(default)]
     pub meeting: bool,
+    /// How long the transcription took (dictations only).
+    #[serde(default)]
+    pub transcribe_ms: Option<u64>,
+    /// How long the AI cleanup took, when it ran and succeeded.
+    #[serde(default)]
+    pub cleanup_ms: Option<u64>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -208,6 +214,8 @@ mod tests {
             mode: "Default".into(),
             app: app.map(Into::into),
             meeting: false,
+            transcribe_ms: None,
+            cleanup_ms: None,
         }
     }
 

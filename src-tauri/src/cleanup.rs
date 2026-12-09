@@ -153,7 +153,7 @@ pub async fn clean(api_key: &str, text: &str, vocabulary: &[String]) -> Result<C
     }
 
     let body = request_body(text, vocabulary);
-    let resp = reqwest::Client::new()
+    let resp = api_log::client()
         .post(ENDPOINT)
         .bearer_auth(api_key)
         .timeout(TIMEOUT)
