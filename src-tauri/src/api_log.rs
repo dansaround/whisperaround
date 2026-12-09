@@ -10,8 +10,15 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
 const MAX_ENTRIES: usize = 200;
+static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
 static PATH: OnceLock<PathBuf> = OnceLock::new();
 static LOCK: Mutex<()> = Mutex::new(());
+
+/// One HTTP client for every OpenAI call, so its pooled connection (and TLS
+/// session) is reused instead of opening a new one per dictation.
+pub fn client() -> &'static reqwest::Client {
+    CLIENT.get_or_init(reqwest::Client::new)
+}
 
 /// An OpenAI failure and the diagnostic detail shown in Models and exports.
 #[derive(Debug, Clone, Serialize, Deserialize)]

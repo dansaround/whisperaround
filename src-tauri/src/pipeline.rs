@@ -163,6 +163,7 @@ fn stop_and_transcribe(app: &AppHandle) {
         // What the live session typed into the app, and whether the text comes from it.
         let mut typed = String::new();
         let mut from_live = false;
+        let started = std::time::Instant::now();
         let result = match local::model_name(&model) {
             Some(name) => {
                 let (app2, name, opts) = (app.clone(), name.to_string(), opts.clone());
@@ -199,6 +200,8 @@ fn stop_and_transcribe(app: &AppHandle) {
                 }
             }
         };
+        let transcribe_ms = started.elapsed().as_millis() as u64;
+        let mut cleanup_ms = None;
         match result {
             Ok(text) => {
                 let text = text.trim().to_string();
@@ -213,9 +216,11 @@ fn stop_and_transcribe(app: &AppHandle) {
                     && !settings.openai_api_key.trim().is_empty()
                     && cleanup::worth_cleaning(&text)
                 {
+                    let cleaning = std::time::Instant::now();
                     let cleaned = cleanup::clean(&settings.openai_api_key, &text, &[]).await;
                     match cleaned {
                         Ok(cleaned) => {
+                            cleanup_ms = Some(cleaning.elapsed().as_millis() as u64);
                             history::add_cost(
                                 &app,
                                 crate::cost::luna(cleaned.usage.input, cleaned.usage.cached, cleaned.usage.output),
@@ -265,6 +270,8 @@ fn stop_and_transcribe(app: &AppHandle) {
                     mode: settings.active().name.clone(),
                     app: focused_app,
                     meeting: false,
+                    transcribe_ms: Some(transcribe_ms),
+                    cleanup_ms,
                 };
                 history::record(&app, entry, settings.save_history);
             }

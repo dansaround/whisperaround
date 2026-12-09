@@ -594,7 +594,7 @@ pub async fn check_openai(app: AppHandle) -> ApiCheck {
     }
 
     let started = Instant::now();
-    let response = reqwest::Client::new()
+    let response = crate::api_log::client()
         .get("https://api.openai.com/v1/models")
         .bearer_auth(&key)
         .timeout(Duration::from_secs(10))

@@ -394,6 +394,9 @@ const dict: Dict = {
       title: "用 AI 整理听写",
       sub: "删除口头禅和改口内容，修正标点，并把口述的列举写成列表。开启后，听写文本会发送给 OpenAI（使用本地模型时也是如此）。会多花 2–3 秒。",
       needsKey: "需要 OpenAI API 密钥。在上方添加密钥后即可开启。",
+      last: "上次整理",
+      average: "最近 {n} 次平均",
+      transcription: "转写",
     },
     cost: {
       title: "API 用量",

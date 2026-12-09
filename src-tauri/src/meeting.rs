@@ -389,6 +389,8 @@ fn finish(app: &AppHandle, job: &Job, recorded: Recorded) {
             mode: t("meeting.title"),
             app: None,
             meeting: true,
+            transcribe_ms: None,
+            cleanup_ms: None,
         };
         history::record(app, entry, job.save_history);
         if job.autosave {

@@ -127,6 +127,14 @@
 
   const cost = $derived(store.history.stats.cost ?? EMPTY_COST);
 
+  // Timings of the last cleaned dictations (entries are oldest first).
+  const cleaned = $derived(store.history.entries.filter((e) => e.cleanupMs != null).slice(-20));
+  const average = (ms: number[]) => ms.reduce((a, b) => a + b, 0) / ms.length;
+
+  function formatSeconds(ms: number): string {
+    return `${new Intl.NumberFormat(intlLocale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(ms / 1000)} s`;
+  }
+
   function formatUsd(micros: number): string {
     const n = micros / 1_000_000;
     const digits = n > 0 && n < 0.01 ? 4 : 2;
@@ -179,6 +187,17 @@
           />
         </div>
       </div>
+      {#if cleaned.length}
+        <div class="cost-break">
+          <span>{t("models.cleanup.last")} {formatSeconds(cleaned.at(-1)!.cleanupMs!)}</span>
+          <span class="dot">·</span>
+          <span>{t("models.cleanup.average", { n: cleaned.length })} {formatSeconds(average(cleaned.map((e) => e.cleanupMs!)))}</span>
+          {#if cleaned.some((e) => e.transcribeMs != null)}
+            <span class="dot">·</span>
+            <span>{t("models.cleanup.transcription")} {formatSeconds(average(cleaned.filter((e) => e.transcribeMs != null).map((e) => e.transcribeMs!)))}</span>
+          {/if}
+        </div>
+      {/if}
     </div>
     <div class="card">
       <div class="row tall">

@@ -396,6 +396,9 @@ const dict: Dict = {
       title: "Diktat mit KI bereinigen",
       sub: "Entfernt Füllwörter und Selbstkorrekturen, korrigiert die Zeichensetzung und macht aus diktierten Aufzählungen Listen. Ist die Option an, wird der diktierte Text an OpenAI gesendet, auch bei lokalen Modellen. Dauert 2–3 s länger.",
       needsKey: "Benötigt einen OpenAI-API-Schlüssel. Füge oben einen hinzu, um die Option einzuschalten.",
+      last: "Letzte Bereinigung",
+      average: "Durchschnitt der letzten {n}",
+      transcription: "Transkription",
     },
     cost: {
       title: "API-Nutzung",

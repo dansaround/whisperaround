@@ -146,6 +146,10 @@ export interface HistoryEntry {
   app: string | null;
   /** A meeting transcript: multi-line text with `[hh:mm:ss] Me: …` lines. */
   meeting: boolean;
+  /** Transcription time of a dictation, in ms. */
+  transcribeMs?: number | null;
+  /** AI cleanup time, in ms, when it ran and succeeded. */
+  cleanupMs?: number | null;
 }
 
 /** One transcribed stretch of a meeting. `speaker` is only set when mic and system audio were recorded separately. */

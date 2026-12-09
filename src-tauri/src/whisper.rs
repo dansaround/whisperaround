@@ -64,7 +64,7 @@ pub async fn transcribe(api_key: &str, model: &str, wav: Vec<u8>, opts: &Options
         form = form.text("keywords[]", keyword.to_string());
     }
 
-    let resp = reqwest::Client::new()
+    let resp = api_log::client()
         .post(ENDPOINT)
         .bearer_auth(api_key)
         .multipart(form)
