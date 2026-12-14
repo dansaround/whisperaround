@@ -11,6 +11,14 @@ la app que estés usando (correo, chat, documento…). Gratis y de código abier
 
 En esa página, en **Assets**, baja el archivo que termina en **`_x64-setup.exe`**.
 
+También puedes instalarlo desde la terminal con winget.
+
+```powershell
+winget install --id dansaround.WhisperAround --exact
+```
+
+Para actualizarlo desde la terminal, usa `winget upgrade --id dansaround.WhisperAround --exact`.
+
 ## Instalar
 
 1. Abre el `…_x64-setup.exe` que descargaste.
