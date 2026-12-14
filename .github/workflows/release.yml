@@ -50,7 +50,16 @@ jobs:
         with:
           tagName: ${{ github.ref_name }}
           releaseName: "WhisperAround ${{ github.ref_name }}"
-          releaseBody: "Descarga `WhisperAround_*_x64-setup.exe` e instálalo. Guía y notas de seguridad en el [README](https://github.com/dansaround/whisperaround#readme)."
+          releaseBody: |
+            Descarga `WhisperAround_*_x64-setup.exe` e instálalo. Guía y notas de seguridad en el [README](https://github.com/dansaround/whisperaround#readme).
+
+            También puedes instalarlo desde la terminal con winget.
+
+            ```powershell
+            winget install --id dansaround.WhisperAround --exact
+            ```
+
+            Esta versión puede tardar unas horas en aparecer en winget después de la publicación.
           # Published right away: `releases/latest` (README link + updater
           # feed) only sees non-draft releases.
           releaseDraft: false
